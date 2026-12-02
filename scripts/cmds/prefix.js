@@ -1,3 +1,4 @@
+
 "use strict";
 
 const { config } = global.GoatBot;
@@ -10,13 +11,17 @@ function isHandled(event) {
     if (global.prefixHandled.has(key)) return true;
 
     global.prefixHandled.add(key);
-    setTimeout(() => global.prefixHandled.delete(key), 10000);
+
+    setTimeout(() => {
+        global.prefixHandled.delete(key);
+    }, 10000);
 
     return false;
 }
 
 function getUptime() {
     const uptime = process.uptime();
+
     const days = Math.floor(uptime / 86400);
     const hours = Math.floor((uptime % 86400) / 3600);
     const minutes = Math.floor((uptime % 3600) / 60);
@@ -36,14 +41,16 @@ function getPrefixInfo(threadPrefix) {
     const groupPrefix = threadPrefix || systemPrefix;
 
     return [
-        "┌──[ RAVEN AI ]",
-        "│",
-        `├─ SYSTEM_PREFIX : ${systemPrefix}`,
-        `├─ GROUP_PREFIX  : ${groupPrefix}`,
-        "├─ ADMIN         : Toshiro Editz",
-        `├─ UPTIME        : ${getUptime()}`,
-        "└─ STATUS        : ONLINE",
-        "└──────────────────"
+        "━━〔 𝐇𝐢𝐧𝐚𝐭𝐚 𝐁ɓ'𝐳 😸🎀 〕━━",
+        "",
+        `🖥 𝐒𝐲𝐬𝐭𝐞𝐦 𝐩𝐫𝐞𝐟𝐢𝐱: [ ${systemPrefix} ]`,
+        `🌐 𝐘𝐨𝐮𝐫 𝐠𝐫𝐨𝐮𝐩 𝐩𝐫𝐞𝐟𝐢𝐱: [ ${groupPrefix} ]`,
+        "",
+        "╭➢ 𝐀𝐝𝐦𝐢𝐧 👑",
+        "╰➢ Farhan Islam Abir",
+        "",
+        `⏱️ 𝐔𝐩𝐭𝐢𝐦𝐞: ${getUptime()}`,
+        "🤖 𝐒𝐭𝐚𝐭𝐮𝐬: Active & Online"
     ].join("\n");
 }
 
@@ -51,8 +58,8 @@ module.exports = {
     config: {
         name: "prefix",
         aliases: ["pfx", "pref"],
-        version: "4.2.0",
-        author: "Toshiro Editz",
+        version: "5.0.0",
+        author: "Farhan Islam Abir",
         countDown: 5,
         role: 0,
         category: "system",
@@ -96,11 +103,13 @@ module.exports = {
             }
 
             const admins = threadInfo.adminIDs || [];
+
             const isGroupAdmin = admins.some(
                 admin => admin.id === event.senderID
             );
 
             const botAdmins = config.adminBot || [];
+
             const isBotAdmin = botAdmins.includes(event.senderID);
 
             if (!isGroupAdmin && !isBotAdmin) {
@@ -117,10 +126,10 @@ module.exports = {
                 config.prefix;
 
             const confirmText = [
-                "PREFIX CHANGE CONFIRMATION",
+                "━━〔 𝐏𝐑𝐄𝐅𝐈𝐗 𝐂𝐇𝐀𝐍𝐆𝐄 〕━━",
                 "",
-                `Old Prefix: ${currentPrefix}`,
-                `New Prefix: ${newPrefix}`,
+                `🔹 Old Prefix: ${currentPrefix}`,
+                `🔸 New Prefix: ${newPrefix}`,
                 "",
                 "React with 👍 to confirm."
             ].join("\n");
@@ -206,12 +215,12 @@ module.exports = {
             );
 
             await api.sendMessage(
-                `Prefix successfully changed to: ${data.newPrefix}`,
+                `✅ Prefix successfully changed to: ${data.newPrefix}`,
                 data.threadID
             );
         } catch (err) {
             await api.sendMessage(
-                "Failed to update prefix.",
+                "❌ Failed to update prefix.",
                 data.threadID
             );
         }
