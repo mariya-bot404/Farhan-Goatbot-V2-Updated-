@@ -1,283 +1,192 @@
+
+const axios = require("axios");
 const { getPrefix } = global.utils;
 const { commands, aliases } = global.GoatBot;
+
+const doNotDelete = "〲 𝙈𝘼𝙔𝘽𝙀 𝙉𝙓 〲";
+const VIDEO_URL = "https://i.imgur.com/CWYuFtO.mp4";
+
+function getDescription(config, langCode) {
+  const desc = config.shortDescription || config.description || config.longDescription;
+
+  if (!desc) return "𝙉𝙊 𝘿𝙀𝙎𝘾𝙍𝙄𝙋𝙏𝙄𝙊𝙉";
+  if (typeof desc === "string") return desc;
+
+  if (typeof desc === "object") {
+    return desc[langCode] || desc.en || Object.values(desc)[0] || "𝙉𝙊 𝘿𝙀𝙎𝘾𝙍𝙄𝙋𝙏𝙄𝙊𝙉";
+  }
+
+  return "𝙉𝙊 𝘿𝙀𝙎𝘾𝙍𝙄𝙋𝙏𝙄𝙊𝙉";
+}
+
+function getGuideText(config, langCode, prefix) {
+  let guide = config.guide;
+
+  if (!guide) return "";
+
+  if (typeof guide === "object") {
+    guide = guide[langCode] || guide.en || guide.body || Object.values(guide).find(value => typeof value === "string") || "";
+    if (typeof guide === "object") guide = guide.body || "";
+  }
+
+  if (typeof guide !== "string") return "";
+
+  return guide
+    .replace(/\{pn\}/g, prefix + config.name)
+    .replace(/\{p\}/g, prefix);
+}
+
+function stylish(text) {
+  const normal = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const fancy = Array.from("𝘼𝘽𝘾𝘿𝙀𝙁𝙂𝙃𝙄𝙅𝙆𝙇𝙈𝙉𝙊𝙋𝙌𝙍𝙎𝙏𝙐𝙑𝙒𝙓𝙔𝙕");
+
+  return String(text).toUpperCase().replace(/[A-Z]/g, char =>
+    fancy[normal.indexOf(char)]
+  );
+}
 
 module.exports = {
   config: {
     name: "help",
-    aliases: ["h"],
-    version: "1.29",
-    author: "Toshiro Editz",
+    aliases: ["commands", "cmds"],
+    version: "3.5",
+    author: "Farhan Abir",
     countDown: 5,
     role: 0,
-
-    shortDescription: {
-      en: "Explore command usage 📖"
-    },
-
-    longDescription: {
-      en: "View all commands, filter commands by category, or view command details."
-    },
-
-    category: "info",
-
-    guide: {
-      en: "{pn}\n{pn} [command]\n{pn} -c <category>"
-    },
-
+    shortDescription: { en: "View command usage" },
+    longDescription: { en: "View all available commands" },
+    category: "SYSTEM",
+    guide: { en: "{pn} [command name]" },
     priority: 1
   },
 
-  onStart: async function ({ api, message, args, event }) {
-    try {
-      const { threadID } = event;
-      const prefix = getPrefix(threadID) || "!";
-
-      const sendHelp = async text => message.reply(text);
-
-      // ==============================
-      // FULL HELP MENU
-      // ==============================
-
-      if (args.length === 0) {
-        const categories = {};
-        const commandList = [];
-
-        for (const [name, command] of commands) {
-          if (!command?.config) continue;
-
-          const category = String(
-            command.config.category || "uncategorized"
-          )
-            .toLowerCase()
-            .trim();
-
-          const commandName =
-            command.config.name || name;
-
-          if (!categories[category]) {
-            categories[category] = [];
-          }
-
-          categories[category].push(commandName);
-          commandList.push(commandName);
-        }
-
-        for (const category of Object.keys(categories)) {
-          categories[category] = [
-            ...new Set(categories[category])
-          ].sort((a, b) => a.localeCompare(b));
-        }
-
-        const sortedCategories =
-          Object.keys(categories).sort();
-
-        const totalCommands = [
-          ...new Set(commandList)
-        ].length;
-
-        let msg =
-          `✨ [ RAVEN - HELP MENU ] ✨\n\n`;
-
-        for (const category of sortedCategories) {
-          const cmds = categories[category];
-
-          msg += `╒══════[ ${category.toUpperCase()} ]\n`;
-          msg += `╞》 ${cmds.join(" ♡ ")}\n`;
-          msg += `╘══════════════════╛\n`;
-        }
-
-        msg += `\n╭‣『 Toshiro Editz 』\n`;
-        msg += `├‣ Total Commands: ${totalCommands}\n`;
-        msg += `├‣ Categories: ${sortedCategories.length}\n`;
-        msg += `├‣ Prefix: ${prefix}\n`;
-        msg += `├‣ Admin: Toshiro Editz\n`;
-        msg += `╰‣ Type ${prefix}help <command> for details`;
-
-        return sendHelp(msg);
-      }
-
-    
-
-      if (
-        args[0].toLowerCase().trim() === "-c"
-      ) {
-        if (!args[1]) {
-          return message.reply(
-            `🚫 Please specify a category!\n\n` +
-            `Example:\n` +
-            `${prefix}help -c fun`
-          );
-        }
-
-        const categoryName = args
-          .slice(1)
-          .join(" ")
-          .toLowerCase()
-          .trim();
-
-        const filteredCommands = [];
-
-        for (const [name, command] of commands) {
-          if (!command?.config) continue;
-
-          const category = String(
-            command.config.category || "uncategorized"
-          )
-            .toLowerCase()
-            .trim();
-
-          if (category === categoryName) {
-            const commandName =
-              command.config.name || name;
-
-            if (!filteredCommands.includes(commandName)) {
-              filteredCommands.push(commandName);
-            }
-          }
-        }
-
-        if (!filteredCommands.length) {
-          const availableCategories = [
-            ...new Set(
-              Array.from(commands.values())
-                .filter(cmd => cmd?.config)
-                .map(cmd =>
-                  String(
-                    cmd.config.category ||
-                    "uncategorized"
-                  )
-                    .toLowerCase()
-                    .trim()
-                )
-            )
-          ].sort();
-
-          return message.reply(
-            `🚫 No commands found in "${categoryName}" category.\n\n` +
-            `📂 Available Categories:\n` +
-            `╒══════════════════╕\n` +
-            `╞》 ${availableCategories.join(" ♡ ")}\n` +
-            `╘══════════════════╛`
-          );
-        }
-
-        filteredCommands.sort((a, b) =>
-          a.localeCompare(b)
-        );
-
-        let msg =
-          `✨ [ ${categoryName.toUpperCase()} COMMANDS ] ✨\n\n`;
-
-        msg += `╒══════[ ${categoryName.toUpperCase()} ]\n`;
-        msg += `╞》 ${filteredCommands.join(" ♡ ")}\n`;
-        msg += `╘══════════════════╛\n\n`;
-
-        msg += `╭‣ 📂 Category: ${categoryName}\n`;
-        msg += `├‣ 📌 Total: ${filteredCommands.length}\n`;
-        msg += `╰‣ ⚡ Prefix: ${prefix}`;
-
-        return sendHelp(msg);
-      }
-
-      
-      const commandName = args[0]
-        .toLowerCase()
-        .trim();
-
-      let command = commands.get(commandName);
-
-      if (!command && aliases) {
-        const aliasTarget = aliases.get(commandName);
-
-        if (aliasTarget) {
-          command = commands.get(aliasTarget);
-        }
-      }
-
-      if (!command) {
-        return message.reply(
-          `❌ Command "${commandName}" not found.\n\n` +
-          `Use ${prefix}help to see all commands.`
-        );
-      }
-
-      const config = command.config;
-
-      const guide =
-        config.guide?.en ||
-        "No guide available.";
-
-      const usage = guide
-        .replace(/{pn}/g, prefix)
-        .replace(/{n}/g, config.name);
-
-      let commandAliases = "None";
-
-      if (
-        Array.isArray(config.aliases) &&
-        config.aliases.length
-      ) {
-        commandAliases =
-          config.aliases.join(", ");
-      } else if (aliases) {
-        const foundAliases = [];
-
-        for (const [alias, target] of aliases) {
-          if (
-            target === config.name &&
-            !foundAliases.includes(alias)
-          ) {
-            foundAliases.push(alias);
-          }
-        }
-
-        if (foundAliases.length) {
-          commandAliases =
-            foundAliases.join(", ");
-        }
-      }
-
-      let msg =
-        `✨ [ ${config.name.toUpperCase()} ] ✨\n\n`;
-
-      msg += `╭─── 📜 INFORMATION ───╮\n`;
-      msg += `│ 🏷 Name: ${config.name}\n`;
-      msg += `│ 📝 Description: ${
-        config.longDescription?.en ||
-        config.shortDescription?.en ||
-        "No description"
-      }\n`;
-      msg += `│ 📂 Category: ${
-        config.category || "None"
-      }\n`;
-      msg += `│ 🌐 Aliases: ${commandAliases}\n`;
-      msg += `│ 👤 Author: ${
-        config.author || "Unknown"
-      }\n`;
-      msg += `│ ⚙ Version: ${
-        config.version || "1.0"
-      }\n`;
-      msg += `│ ⏳ Cooldown: ${
-        config.countDown || 1
-      }s\n`;
-      msg += `│ 🔐 Permission: ${
-        config.role ?? 0
-      }\n`;
-      msg += `╰───────────────────╯\n\n`;
-
-      msg += `📖 Usage:\n${usage}\n\n`;
-
-      msg += `╭‣ Total Commands: ${commands.size}\n`;
-      msg += `╰‣ Prefix: ${prefix}`;
-
-      return sendHelp(msg);
-
-    } catch (error) {
-      console.error("[HELP ERROR]", error);
-
-      return message.reply(
-        `❌ Error: ${error.message}`
-      );
+  langs: {
+    en: {
+      commandNotFound: "⚠️ 𝘾𝙊𝙈𝙈𝘼𝙉𝘿 \"%1\" 𝙉𝙊𝙏 𝙁𝙊𝙐𝙉𝘿!",
+      getInfoCommand: `╭━━━〔 📌 𝘾𝙊𝙈𝙈𝘼𝙉𝘿 𝙄𝙉𝙁𝙊𝙍𝙈𝘼𝙏𝙄𝙊𝙉 〕━━━╮
+┃
+┃ 🏷️ 𝙉𝘼𝙈𝙀: %1
+┃ 📝 𝘿𝙀𝙎𝘾𝙍𝙄𝙋𝙏𝙄𝙊𝙉: %2
+┃ 🖇️ 𝘼𝙇𝙄𝘼𝙎𝙀𝙎: %3
+┃ 🧬 𝙑𝙀𝙍𝙎𝙄𝙊𝙉: %4
+┃ 🛡️ 𝙋𝙀𝙍𝙈𝙄𝙎𝙎𝙄𝙊𝙉: %5
+┃ ⏳ 𝘾𝙊𝙊𝙇𝘿𝙊𝙒𝙉: %6s
+┃ 👤 𝘼𝙐𝙏𝙃𝙊𝙍: %7
+┃
+┣━━━〔 📖 𝙐𝙎𝘼𝙂𝙀 〕
+%8
+╰━━━━━━━━━━━━━━━━━━━━━━━━╯`
     }
+  },
+
+  onStart: async function ({ message, args, event, threadsData, getLang, role }) {
+    const { threadID } = event;
+    const langCode = await threadsData.get(threadID, "data.lang") || global.GoatBot.config.language;
+    const prefix = getPrefix(threadID);
+
+    const commandName = (args[0] || "").toLowerCase();
+    const command = commands.get(commandName) || commands.get(aliases.get(commandName));
+
+    if (!args[0]) {
+      const categories = {};
+      let totalCommands = 0;
+
+      for (const [, value] of commands) {
+        if (value.config.role > role) continue;
+
+        const category = value.config.category || "OTHERS";
+
+        if (!categories[category]) {
+          categories[category] = [];
+        }
+
+        categories[category].push(value.config.name);
+        totalCommands++;
+      }
+
+      let helpMsg = `╭━━━〔𝙂𝙊𝘼𝙏 𝘽𝙊𝙏 𝙐𝙋𝘿𝘼𝙏𝙀𝘿〕━━━╮
+┃
+┃ 👑 𝙊𝙒𝙉𝙀𝙍 : 𝙁𝘼𝙍𝙃𝘼𝙉 𝘼𝘽𝙄𝙍
+┃ ⚙️ 𝙋𝙍𝙀𝙁𝙄𝙓 : ${prefix}
+┃ 📦 𝘾𝙊𝙈𝙈𝘼𝙉𝘿𝙎 : ${totalCommands}
+┃
+`;
+
+      for (const category of Object.keys(categories).sort()) {
+        const names = categories[category].sort();
+
+        helpMsg += `┣━━━〔 📃 ${stylish(category)} 〕\n`;
+
+        for (let i = 0; i < names.length; i += 2) {
+          const first = names[i];
+          const second = names[i + 1] || "";
+
+          helpMsg += `┃ ✧ ${first}     ✧ ${second}\n`;
+        }
+
+        helpMsg += "┃\n";
+      }
+
+      helpMsg += `╰━━━━━━━━━━━━━━━━━━━━━━━━╯
+       ⚡ 𝙋𝙊𝙒𝙀𝙍𝙀𝘿 𝘽𝙔 𝙁𝘼𝙍𝙃𝘼𝙉 𝘼𝘽𝙄𝙍`;
+
+      try {
+        const video = await axios.get(VIDEO_URL, {
+          responseType: "stream",
+          timeout: 30000,
+          maxRedirects: 5,
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+            "Referer": "https://imgur.com/",
+            "Accept": "video/mp4,video/*,*/*"
+          }
+        });
+
+        video.data.path = "help.mp4";
+
+        return message.reply({
+          body: helpMsg,
+          attachment: video.data
+        });
+      } catch (error) {
+        console.error("Help video error:", error.message);
+        return message.reply(helpMsg);
+      }
+    }
+
+    if (!command) {
+      return message.reply(getLang("commandNotFound", args[0]));
+    }
+
+    const config = command.config;
+    const description = getDescription(config, langCode);
+    const usage = getGuideText(config, langCode, prefix);
+
+    const permission =
+      config.role == 0 ? "𝘼𝙇𝙇 𝙐𝙎𝙀𝙍𝙎" :
+      config.role == 1 ? "𝙂𝙍𝙊𝙐𝙋 𝘼𝘿𝙈𝙄𝙉" :
+      config.role == 2 ? "𝘽𝙊𝙏 𝙊𝙒𝙉𝙀𝙍" :
+      config.role == 3 ? "𝙋𝙍𝙀𝙈𝙄𝙐𝙈 𝙐𝙎𝙀𝙍" :
+      config.role == 4 ? "𝘿𝙀𝙑𝙀𝙇𝙊𝙋𝙀𝙍" :
+      "𝙐𝙉𝙆𝙉𝙊𝙒𝙉";
+
+    const usageText = usage
+      .split("\n")
+      .map(line => `┃   ${line}`)
+      .join("\n");
+
+    return message.reply(
+      getLang(
+        "getInfoCommand",
+        config.name,
+        description,
+        config.aliases?.join(", ") || "NONE",
+        config.version || "1.0.0",
+        permission,
+        config.countDown || 1,
+        config.author || "UNKNOWN",
+        usageText
+      )
+    );
   }
 };
